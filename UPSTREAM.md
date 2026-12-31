@@ -24,5 +24,6 @@ python -m pytest -q
 python .github/upstream/check.py --record
 ```
 
-Then commit, push, and publish a release: HACS installs releases, not the main branch.
+Then commit and push, and push a new tag (`git tag v0.5.0-email.2 && git push origin v0.5.0-email.2`).
+The tag publishes a release, which is what HACS installs.
 Cockpit app changes cannot be merged, only compared and re-implemented where useful.
