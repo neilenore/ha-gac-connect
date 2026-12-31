@@ -1,33 +1,55 @@
 name: Upstream changes
-# Opens (or updates) one issue when a project this copy follows has changed. It never
-# merges by itself: the code controls a car, so a person approves each update.
+# Every day: adds what is new in the followed projects, their forks, pull requests and
+# issues to one issue here. It never merges anything: the code controls a car, so a
+# person approves each update.
 on:
   schedule:
     - cron: "23 1 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/upstream/*.py", ".github/workflows/upstream.yml"]
 permissions:
+  actions: read
   contents: read
   issues: write
+concurrency: upstream
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
-      - name: Compare with the recorded state
+      - name: Look for changes
         env:
-          REPORT: ${{ runner.temp }}/report.md
-        run: python3 .github/upstream/check.py
-      - name: Report in an issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          REPORT: ${{ runner.temp }}/report.md
+          EVENT: ${{ github.event_name }}
         run: |
-          if [ ! -s "$REPORT" ]; then echo "Nothing new"; exit 0; fi
-          title="Upstream changes to merge"
-          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          week=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          since=$week
+          if [ "$EVENT" != push ]; then     # after a change to this check, show a full week
+            last=$(gh run list --workflow upstream.yml --status success --limit 1 --json createdAt --jq '.[0].createdAt // empty')
+            since=${last:-$week}
+          fi
+          python3 .github/upstream/news.py --since "$since" > news.md
+          python3 .github/upstream/check.py > merge.md
+          {
+            if [ -s merge.md ] && grep -q '[^[:space:]]' merge.md; then
+              echo "## To merge or compare"; cat merge.md; echo
+            fi
+            if grep -q '[^[:space:]]' news.md; then
+              echo "## New since ${since%T*}"; cat news.md
+            fi
+          } > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Report in the issue
+        run: |
+          if [ ! -s report.md ]; then echo "Nothing new"; exit 0; fi
+          title="Upstream news"
+          number=$(gh issue list --state open --limit 100 --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
           if [ -n "$number" ]; then
-            gh issue edit "$number" --body-file "$REPORT"
+            gh issue comment "$number" --body-file report.md
           else
-            gh issue create --title "$title" --body-file "$REPORT"
+            gh issue create --title "$title" --body-file report.md
           fi
