@@ -1,0 +1,33 @@
+name: Upstream changes
+# Opens (or updates) one issue when a project this copy follows has changed. It never
+# merges by itself: the code controls a car, so a person approves each update.
+on:
+  schedule:
+    - cron: "23 1 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with the recorded state
+        env:
+          REPORT: ${{ runner.temp }}/report.md
+        run: python3 .github/upstream/check.py
+      - name: Report in an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REPORT: ${{ runner.temp }}/report.md
+        run: |
+          if [ ! -s "$REPORT" ]; then echo "Nothing new"; exit 0; fi
+          title="Upstream changes to merge"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file "$REPORT"
+          else
+            gh issue create --title "$title" --body-file "$REPORT"
+          fi

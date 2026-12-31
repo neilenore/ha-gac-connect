@@ -1,0 +1,8 @@
+{
+  "ha_main": "65234058764a21af6ebcc64ec69497d58df34962",
+  "ha_pr11": "64539c504c42d45560529b46a7d55fe73b7fa936",
+  "library_release": "0.5.0",
+  "library_pr7": "90874849226a1977b5ec5298771c9ad008651ae2",
+  "cockpit_client": "0aedcde6744760d40648019b4ed890ac01575155085d717ffaf312692219078b",
+  "cockpit_app_version": "2.0.33"
+}
