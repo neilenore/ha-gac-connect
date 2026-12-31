@@ -3,7 +3,34 @@ from __future__ import annotations
 
 from gac_connect.models import VehicleStatus
 
-from .api import doors_locked as doors_locked
+from .api import doors_locked as _library_doors_locked
+
+
+def _is_aion_v(model: str | None) -> bool:
+    name = (model or "").strip().casefold()
+    return name == "aion v" or name.startswith("aion v ")
+
+
+def doors_locked(status: VehicleStatus | None, model: str | None = None) -> bool | None:
+    """The library's reading, plus the Aion V's report of a centrally locked car.
+
+    An Aion V reports only its front locks and leaves the rear ones at -1, which the
+    library calls unknown. Taken as locked only with every door closed and the alarm
+    armed as well. (First worked out in danielwys/ha-gac-connect.)
+    """
+    locked = _library_doors_locked(status, model)
+    if locked is not None or status is None or not _is_aion_v(model):
+        return locked
+    doors_open = (status.front_left_door_open, status.front_right_door_open,
+                  status.rear_left_door_open, status.rear_right_door_open)
+    if status.anti_theft_on is not True or any(door is not False for door in doors_open):
+        return None
+    # The library has already refused anything but four numbered doors that are not unlocked.
+    doors = status.raw.get("doorAccessors")
+    if not isinstance(doors, list) or len(doors) != 4 or not all(isinstance(door, dict) for door in doors):
+        return None
+    locks = {door.get("door"): door.get("lock") for door in doors}
+    return True if locks == {1: 0, 2: 0, 3: -1, 4: -1} else None
 
 
 def car_locked(status: VehicleStatus | None, model: str | None = None) -> bool | None:

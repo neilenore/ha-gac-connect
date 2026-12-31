@@ -11,6 +11,7 @@
 
 - `email_login.py`: sign-in with an email address (and small hooks in `config_flow.py`).
 - `app_version.py`: reports a current GAC app version, without which GAC may not send codes.
+- `lock_state.py`: reads a locked Aion V as locked, after danielwys/ha-gac-connect (MIT).
 - `.github/upstream/` and `.github/workflows/upstream.yml`: a daily check that adds to the
   issue *Upstream news* what is new in the sources above, all their forks and branches,
   their pull requests and issues, and new repositories that look related.

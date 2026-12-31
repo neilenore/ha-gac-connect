@@ -10,9 +10,10 @@ from homeassistant.helpers.storage import Store
 
 from gac_connect import GacError
 from gac_connect.commands import CYCLING_FRESH_AIR, CYCLING_RECIRCULATE
-from .api import Capabilities, Support, doors_locked, equipment_from_capabilities, ranges_from_capabilities
+from .api import Capabilities, Support, equipment_from_capabilities, ranges_from_capabilities
 from .entity_filter import LOCATION_ENTITIES
 from .location import location_enabled
+from .lock_state import doors_locked
 from .const import (
     CONF_ENABLE_ENTITIES, CONF_MODEL,
     CONF_ALLOW_CHARGER_UNLOCK,
