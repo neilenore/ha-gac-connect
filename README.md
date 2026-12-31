@@ -32,8 +32,7 @@ location.
 2. Add this repository with category **Integration**.
 3. Install **GAC Connect (unofficial, beta)** and restart Home Assistant.
 
-Releases are pre-releases while in beta: enable **Show beta versions** on the
-integration's HACS page.
+This copy has no releases: HACS installs the main branch.
 
 **Manually:** copy `custom_components/gac_connect` into your Home Assistant
 `config/custom_components/` folder and restart.
