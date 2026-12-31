@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from gac_connect import client
 
-APP_VERSION = "2.0.34"
+APP_VERSION = "2.0.36"
 
 
 def _parts(version: str) -> tuple[int, ...]:
