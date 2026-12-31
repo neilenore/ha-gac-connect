@@ -2,8 +2,8 @@
 
 The config flow enters an external step pointing the browser at this view. The
 page renders the puzzle images, the user drags the piece and presses Verify, and
-the offset is POSTed back. On a correct slide the SMS is sent and the config flow
-is resumed; a wrong slide swaps in a fresh puzzle without leaving the page.
+the offset is POSTed back. On a correct slide the code is sent (by SMS or email)
+and the config flow is resumed; a wrong slide swaps in a fresh puzzle without leaving the page.
 
 Only the user solves the puzzle — nothing here measures the gap.
 """
@@ -21,6 +21,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .email_login import is_email, request_email
 
 CAPTCHA_URL = "/api/gac_connect/captcha"
 
@@ -105,7 +106,10 @@ class GacCaptchaView(HomeAssistantView):
                 await _new_puzzle(client, state)
                 return web.json_response({"ok": False, "retry": True})
             try:
-                await client.request_sms(state["mobile"], x)
+                if is_email(state["account"]):
+                    await request_email(client, state["account"], x)
+                else:
+                    await client.request_sms(state["account"], x)
             except CaptchaError:
                 # wrong slide (or a bad ticket) — hand back a fresh puzzle
                 state["need_new"] = True
@@ -113,7 +117,7 @@ class GacCaptchaView(HomeAssistantView):
                 return web.json_response({"ok": False, "retry": True})
             except LoginError as err:
                 # The puzzle was accepted but sign-in itself was refused — e.g. the
-                # number is not registered on this region's backend (a UK/AION Auto
+                # number or email is not registered on this region's backend (a UK/AION Auto
                 # account lives on a different platform this library does not support).
                 # A fresh puzzle cannot help, so show the reason and stop rather than
                 # looping as if the slide were wrong.

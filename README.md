@@ -36,12 +36,12 @@ Click the badge above for one-click add, or add it manually:
 
 ## Set-up
 
-You sign in with the mobile number on your GAC account:
+You sign in with the mobile number or the email address on your GAC account:
 
-1. Choose your region and enter your mobile number.
+1. Choose your region and enter your mobile number or email address.
 2. A window opens with a **slide puzzle** — drag the piece into the gap and press
    Verify (arrow keys nudge it a pixel).
-3. Enter the **SMS code** sent to your phone.
+3. Enter the **code** sent to your phone or email.
 4. Pick your vehicle. Done.
 
 If the puzzle is off by a little it just shows a new one — keep going until it
@@ -171,7 +171,7 @@ day, since any pause recorded in it is unknown; deleting
 
 ## Notes
 
-- Sign-in needs a human (a slide puzzle and an SMS code); there is no headless login.
+- Sign-in needs a human (a slide puzzle and a code sent by SMS or email); there is no headless login.
 - Unlock, remote power and charger-release need the car's remote-control PIN,
   which this integration does not support yet; those commands report an error.
 - Using the official app and this integration on the same account at the same time

@@ -3,17 +3,17 @@
     "step": {
       "user": {
         "title": "GAC Connect",
-        "description": "Beta: unofficial, with limited testing. Remote commands act on your vehicle; use at your own risk. Sign in with the mobile number on your GAC account. You'll solve a slide puzzle and enter a code sent by SMS.",
+        "description": "Beta: unofficial, with limited testing. Remote commands act on your vehicle; use at your own risk. Sign in with the mobile number or email address on your GAC account. You'll solve a slide puzzle and enter a code sent by SMS or email.",
         "data": {
           "region": "Region",
-          "mobile": "Mobile number"
+          "account": "Mobile number or email"
         }
       },
       "sms": {
-        "title": "Enter the SMS code",
-        "description": "Enter the code just sent to your phone.",
+        "title": "Enter the code",
+        "description": "Enter the code just sent to your phone or email.",
         "data": {
-          "code": "SMS code"
+          "code": "Code"
         }
       },
       "vehicle": {
@@ -32,6 +32,7 @@
     },
     "error": {
       "cannot_connect": "Could not reach GAC. Check your connection and try again.",
+      "invalid_email": "That does not look like an email address.",
       "invalid_code": "That code was not accepted. Request a new one and try again.",
       "rate_limited": "Too many requests to GAC just now. Wait a minute and try again."
     },

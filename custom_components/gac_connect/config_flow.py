@@ -1,4 +1,4 @@
-"""Config flow: region → mobile → slide puzzle → SMS code → vehicle.
+"""Config flow: region → mobile or email → slide puzzle → code → vehicle.
 
 The puzzle is an external step (see captcha_view). Reauth re-runs sign-in;
 reconfigure changes region/vehicle; options tune polling and privacy.
@@ -26,10 +26,12 @@ from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.network import get_url
 
 from .captcha_view import CAPTCHA_URL, GacCaptchaView, flow_state
+from .email_login import is_email, login_email, valid_email
 from .helpers import async_build_client
 from .model_names import UnrecognisedModelCode, resolve_model_name
 from .const import (
     CONF_AC_MINUTES,
+    CONF_EMAIL,
     CONF_ENABLE_FRIDGE,
     CONF_ENABLE_TRACKER,
     CONF_MOBILE,
@@ -48,7 +50,8 @@ from .const import (
     MIN_SCAN_INTERVAL,
 )
 
-REGIONS = ["AU", "NZ", "GB", "SG", "AE", "GR", "IL"]
+REGIONS = ["AU", "NZ", "GB", "SG", "PH", "TH", "AE", "GR", "IL"]
+CONF_ACCOUNT = "account"     # form field only: a mobile number or an email address
 
 
 class GacConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -56,38 +59,47 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._client: GacClient | None = None
-        self._mobile: str | None = None
+        self._account: str | None = None     # mobile number or email address
         self._region: str = "AU"
         self._view_registered = False
 
-    # ---- step 1: region + mobile ----------------------------------------
+    def _account_data(self) -> dict[str, str | None]:
+        """What the entry stores, so that signing in again uses the same account."""
+        if is_email(self._account):
+            return {CONF_EMAIL: self._account, CONF_MOBILE: None}
+        return {CONF_MOBILE: self._account, CONF_EMAIL: None}
+
+    # ---- step 1: region + mobile or email -------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             self._region = user_input[CONF_REGION]
-            self._mobile = user_input[CONF_MOBILE]
-            try:
-                http = async_create_clientsession(self.hass)
-                self._client = await async_build_client(self.hass, self._region, http)
-                await self._client.start_captcha()
-            except RateLimitedError:
-                errors["base"] = "rate_limited"
-            except GacError:
-                errors["base"] = "cannot_connect"
+            self._account = user_input[CONF_ACCOUNT].strip()
+            if is_email(self._account) and not valid_email(self._account):
+                errors[CONF_ACCOUNT] = "invalid_email"
             else:
-                return await self.async_step_captcha()
+                try:
+                    http = async_create_clientsession(self.hass)
+                    self._client = await async_build_client(self.hass, self._region, http)
+                    await self._client.start_captcha()
+                except RateLimitedError:
+                    errors["base"] = "rate_limited"
+                except GacError:
+                    errors["base"] = "cannot_connect"
+                else:
+                    return await self.async_step_captcha()
         schema = vol.Schema({
             vol.Required(CONF_REGION, default=self._region): vol.In(REGIONS),
-            vol.Required(CONF_MOBILE): str,
+            vol.Required(CONF_ACCOUNT, default=self._account or vol.UNDEFINED): str,
         })
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     # ---- step 2: slide puzzle (external) --------------------------------
     async def async_step_captcha(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        # Resumed by the captcha view once the puzzle is solved and SMS is sent.
+        # Resumed by the captcha view once the puzzle is solved and the code is sent.
         if user_input is not None:
             # An external step may only transition to an external-step-done, which
-            # then hands off to the SMS step.
+            # then hands off to the code step.
             flow_state(self.hass).pop(self.flow_id, None)
             return self.async_external_step_done(next_step_id="sms")
 
@@ -96,7 +108,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
             self._view_registered = True
         flow_state(self.hass)[self.flow_id] = {
             "client": self._client,
-            "mobile": self._mobile,
+            "account": self._account,
             "captcha": self._client._captcha,  # already fetched in step 1
             "attempt": 1,
             "status": "pending",
@@ -108,12 +120,15 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
         base = get_url(self.hass, prefer_external=True, allow_internal=True, allow_ip=True)
         return self.async_external_step(step_id="captcha", url=f"{base}{CAPTCHA_URL}?flow_id={self.flow_id}")
 
-    # ---- step 3: SMS code ------------------------------------------------
+    # ---- step 3: the code sent by SMS or email ---------------------------
     async def async_step_sms(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
-                await self._client.login_sms(self._mobile, user_input["code"])
+                if is_email(self._account):
+                    await login_email(self._client, self._account, user_input["code"])
+                else:
+                    await self._client.login_sms(self._account, user_input["code"])
             except LoginError:
                 errors["base"] = "invalid_code"
             except RateLimitedError:
@@ -144,7 +159,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
             if entry.data[CONF_VIN] not in by_vin:
                 return self.async_abort(reason="wrong_vehicle")
             return self.async_update_reload_and_abort(entry, data_updates={
-                CONF_SESSION: self._client.session.to_dict(), CONF_MOBILE: self._mobile,
+                CONF_SESSION: self._client.session.to_dict(), **self._account_data(),
             })
 
         if len(vehicles) == 1:
@@ -165,7 +180,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
                 title=model_name or f"Aion {vin[-4:]}",
                 data={
                     CONF_REGION: self._region,
-                    CONF_MOBILE: self._mobile,
+                    **self._account_data(),
                     CONF_VIN: vin,
                     CONF_MODEL: model_name,
                     CONF_SESSION: self._client.session.to_dict(),
@@ -190,7 +205,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
     # ---- reauth ----------------------------------------------------------
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         self._region = entry_data[CONF_REGION]
-        self._mobile = entry_data.get(CONF_MOBILE)
+        self._account = entry_data.get(CONF_EMAIL) or entry_data.get(CONF_MOBILE)
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
