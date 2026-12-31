@@ -25,6 +25,7 @@ from gac_connect.limits import DEFAULT_LIMITER
 from gac_connect.session import TokenStore
 
 from .api import GacClient
+from .app_version import use_current_app_version
 from .const import DOMAIN
 
 LIMITS_KEY = f"{DOMAIN}.request_limits"
@@ -90,6 +91,7 @@ async def async_build_client(
     store: TokenStore | None = None,
 ) -> GacClient:
     await async_setup_limits(hass)
+    use_current_app_version()
     # A region may run on a separate national app's backend (see gac_connect's
     # "profile" mechanism), which needs that profile's own material bundle, not
     # GAC International's — passing the wrong one here signs every request with

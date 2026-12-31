@@ -8,6 +8,7 @@ DOMAIN: Final = "gac_connect"
 # config entry data
 CONF_REGION: Final = "region"
 CONF_MOBILE: Final = "mobile"
+CONF_EMAIL: Final = "email"
 CONF_VIN: Final = "vin"
 CONF_SESSION: Final = "session"
 CONF_MODEL: Final = "model"

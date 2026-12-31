@@ -3,20 +3,20 @@
     "step": {
       "user": {
         "title": "GAC Connect",
-        "description": "Beta: unofficial, with limited testing. Remote commands act on your vehicle; use at your own risk. Sign in with the mobile number on your GAC account. You'll solve a slide puzzle and enter a code sent by SMS.",
+        "description": "Beta: unofficial, with limited testing. Remote commands act on your vehicle; use at your own risk. Sign in with the mobile number or email address on your GAC account. You'll solve a slide puzzle and enter a code sent by SMS or email.",
         "data": {
           "region": "Region",
-          "mobile": "Mobile number"
+          "mobile": "Mobile number or email"
         },
         "data_description": {
           "mobile": "For Thailand, enter 08… / 09… / 06… or +66…; both formats are accepted."
         }
       },
       "sms": {
-        "title": "Enter the SMS code",
-        "description": "Enter the code just sent to your phone.",
+        "title": "Enter the code",
+        "description": "Enter the code just sent to your phone or email.",
         "data": {
-          "code": "SMS code"
+          "code": "Code"
         }
       },
       "vehicle": {
@@ -64,6 +64,7 @@
       "captcha": "Solve the slide puzzle in the window that opened, then return here."
     },
     "error": {
+      "invalid_email": "That does not look like an email address.",
       "invalid_thai_mobile": "Enter a Thai mobile number such as 0812345678 or +66812345678.",
       "cannot_connect": "Could not reach GAC. Check your connection and try again.",
       "invalid_code": "That code was not accepted. Check it and enter it again. If it has expired, close this and start again for a new code.",

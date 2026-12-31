@@ -1,4 +1,4 @@
-"""Config flow: region → mobile → slide puzzle → SMS code → vehicle.
+"""Config flow: region → mobile or email → slide puzzle → code → vehicle.
 
 The puzzle is an external step (see captcha_view). Reauth re-runs sign-in;
 options tune polling and privacy.
@@ -44,6 +44,7 @@ from homeassistant.helpers.selector import (
 
 from gac_connect.puzzle import PuzzleSession
 from .captcha_view import CAPTCHA_URL, CAPTCHA_SECONDS, GacCaptchaView, flow_state, discard_flow_state
+from .email_login import EmailSender, is_email, login_email, valid_email
 from .helpers import async_build_client
 from .location import location_enabled, tracking_choices
 from .model_names import UnrecognisedModelCode, resolve_model_name
@@ -54,6 +55,7 @@ from .const import (
     CONF_ALLOW_CHARGER_UNLOCK,
     CONF_ALLOW_PLAINTEXT_PUSH,
     CONF_DASHBOARD_CARDS,
+    CONF_EMAIL,
     CONF_ENABLE_ENTITIES,
     CONF_ENABLE_TRACKER,
     CONF_LOAD_CARDS,
@@ -115,7 +117,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._client: GacClient | None = None
-        self._mobile: str | None = None
+        self._mobile: str | None = None       # the mobile number, or an email address (has an @)
         self._region: str = "AU"
         self._vehicle: Vehicle | None = None
         self._model_name: str | None = None   # the vehicle's model, resolved from a code where reported as one
@@ -157,13 +159,22 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
             self._http = None
         super().async_remove()
 
-    # ---- step 1: region + mobile ----------------------------------------
+    def _account_data(self) -> dict[str, str | None]:
+        """What the entry stores, so that signing in again uses the same account."""
+        if is_email(self._mobile):
+            return {CONF_EMAIL: self._mobile, CONF_MOBILE: None}
+        return {CONF_MOBILE: self._mobile, CONF_EMAIL: None}
+
+    # ---- step 1: region + mobile or email -------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             self._region = user_input[CONF_REGION]
-            self._mobile = user_input[CONF_MOBILE]
-            if self._region == "TH":
+            self._mobile = user_input[CONF_MOBILE].strip()
+            if is_email(self._mobile):
+                if not valid_email(self._mobile):
+                    errors[CONF_MOBILE] = "invalid_email"
+            elif self._region == "TH":
                 try:
                     self._mobile = _thai_local_mobile(self._mobile)
                 except ValueError:
@@ -200,7 +211,9 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
         self._clear_puzzle()
         self._captcha_expiry = async_call_later(self.hass, CAPTCHA_SECONDS, self._expire_puzzle)
         flow_state(self.hass)[self.flow_id] = {
-            "session": PuzzleSession(self._client, self._mobile, self._captcha),   # fetched in step 1
+            # the puzzle was fetched in step 1
+            "session": PuzzleSession(EmailSender(self._client) if is_email(self._mobile) else self._client,
+                                     self._mobile, self._captcha),
             "expires": time.monotonic() + CAPTCHA_SECONDS,
         }
         # This URL is opened in the user's own browser, so it must be one the
@@ -215,7 +228,10 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
-                await self._client.login_sms(self._mobile, user_input["code"])
+                if is_email(self._mobile):
+                    await login_email(self._client, self._mobile, user_input["code"])
+                else:
+                    await self._client.login_sms(self._mobile, user_input["code"])
             except LoginError:
                 errors["base"] = "invalid_code"
             except RateLimitedError:
@@ -254,7 +270,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
             # Reload here rather than with async_update_reload_and_abort: HA stops that from
             # reloading an entry that has an update listener (2026.12), and ours deliberately
             # ignores data-only updates such as this one.
-            self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_MOBILE: self._mobile})
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, **self._account_data()})
             self.hass.config_entries.async_schedule_reload(entry.entry_id)
             return self.async_abort(reason="reauth_successful")
 
@@ -342,7 +358,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
             title=self._model_name or f"Aion {veh.vin[-4:]}",
             data={
                 CONF_REGION: self._region,
-                CONF_MOBILE: self._mobile,
+                **self._account_data(),
                 CONF_VIN: veh.vin,
                 CONF_MODEL: self._model_name,
                 CONF_SESSION: self._client.session.to_dict(),
@@ -355,7 +371,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
     # ---- reauth ----------------------------------------------------------
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         self._region = entry_data[CONF_REGION]
-        self._mobile = entry_data.get(CONF_MOBILE)
+        self._mobile = entry_data.get(CONF_EMAIL) or entry_data.get(CONF_MOBILE)
         return await self.async_step_reauth_confirm()
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -363,7 +379,7 @@ class GacConfigFlow(ConfigFlow, domain=DOMAIN):
         which ends when the GAC app signs in elsewhere, while the vehicle session keeps working."""
         entry = self._get_reconfigure_entry()
         self._region = entry.data[CONF_REGION]
-        self._mobile = entry.data.get(CONF_MOBILE)
+        self._mobile = entry.data.get(CONF_EMAIL) or entry.data.get(CONF_MOBILE)
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

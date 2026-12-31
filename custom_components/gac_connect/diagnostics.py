@@ -27,7 +27,7 @@ SAFE_OPTIONS = {
 }
 
 TO_REDACT = {
-    "vin", "mobile", "session", "token", "refreshToken", "refresh_token",
+    "vin", "mobile", "email", "session", "token", "refreshToken", "refresh_token",
     "main_token", "main_refresh_token", "latitude", "longitude", "traceId",
     "plateNo", "plate",
 }

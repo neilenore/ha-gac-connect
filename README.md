@@ -1,5 +1,9 @@
 # GAC Connect for Home Assistant (unofficial)
 
+> **This is a modified copy** of [wattferry/ha-gac-connect](https://github.com/wattferry/ha-gac-connect)
+> (MIT): its pull request #11 by leecaochang, plus sign-in by email and a current app version.
+> See [UPSTREAM.md](UPSTREAM.md). Report problems here, not upstream.
+
 > **Beta. Use at your own risk.** Remote commands physically act on your vehicle
 > (A/C, locks, windows, boot, charging). Review what an automation can do before
 > letting it touch the car.
@@ -11,7 +15,7 @@ Monitor and control a **GAC / AION** vehicle from Home Assistant: battery, range
 charging and charge scheduling, climate and seats, doors, windows, boot and
 location.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wattferry&repository=ha-gac-connect&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=neilenore&repository=ha-gac-connect&category=integration)
 
 ## Requirements
 
@@ -41,10 +45,10 @@ which brings `aiomqtt` for the optional push feed (see **Allow unencrypted push 
 
 **Settings → Devices & services → Add integration → GAC Connect.**
 
-1. Choose your region and enter your mobile number.
+1. Choose your region and enter your mobile number or email address.
 2. Solve the slide puzzle that opens (drag the piece into the gap, then Verify;
    arrow keys move it one pixel). A miss shows a new puzzle.
-3. Enter the SMS code. A mistyped code can be entered again; if it has expired,
+3. Enter the code sent by SMS or email. A mistyped code can be entered again; if it has expired,
    start again for a new one.
 4. Choose the vehicle, and whether to allow remote unlocking, charging connector unlock and remote shutdown.
 
@@ -310,7 +314,7 @@ and restart to reset it.
 
 ## Limitations
 
-- Sign-in needs a person: a slide puzzle and an SMS code.
+- Sign-in needs a person: a slide puzzle and a code sent by SMS or email.
 - If the car's session ends, it is renewed from the saved account session; if that
   fails, Home Assistant asks you to sign in again.
 - Engine start and stop need the car's remote-control PIN and are not supported.
